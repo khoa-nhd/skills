@@ -147,6 +147,18 @@ Auto-save: the injected instruction (above) makes Claude save at checkpoints eve
 5. **Git.** The file is meant to be committed (other machines and teammates get it, and the commit-count signal works). `init` does not touch `.gitignore`. If the file is untracked or the folder is not a git repo, staleness falls back to file mtime (days only). The no-secrets rule is stated in the template comment and the injected instruction.
 6. **Hook output** is identical for `startup`, `clear` and `compact`.
 
+## Revision 2026-12-04: richer overview
+
+The first real file (Orchestab) came out thin: about 4,300 characters in all, with the summary saying little. The user asked for an overview detailed enough for Claude to understand the project in depth, and a summary that carries real information.
+
+Changes:
+- **Summary cap raised from 2,000 to 6,000 characters** (about 1,500 tokens per session). Claude Code keeps hook context under 10,000 characters, so the header and instruction still fit.
+- **Summary sections:** What it is, Main features, Stack and commands, Project layout, How it works, Rules, Active work, Progress.
+- **Details have no length limit:** Features in depth, Architecture, Data model and storage, Key flows, Module map, Setup and environment, Testing, Release and deploy, Known issues and tech debt, Glossary, Decisions, Open questions, Log. They cost nothing per session because they are read on demand.
+- **`init` reads the code**, not just the README (`references/build.md`). It uses a Sonnet subagent for projects over about 30 source files, then checks that every path and command it names exists.
+- **New `refresh` command** rebuilds the descriptive sections of an existing file. It keeps Active work, Decisions, Open questions, Log and Rules.
+- **`save` keeps detail sections true** when the work changes features, flows, types, modules, commands or release steps.
+
 ## Left to the builder
 
 - Exact cap value (around 2,000 chars) and truncation wording.

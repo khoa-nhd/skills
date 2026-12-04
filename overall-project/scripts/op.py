@@ -23,13 +23,14 @@ from pathlib import Path
 
 FILENAME = "PROJECT-OVERVIEW.md"
 MARKER = "<!-- DETAILS"
-SUMMARY_CAP = 2000
+SUMMARY_CAP = 6000  # about 1,500 tokens per session; Claude Code keeps hook context under 10,000 chars
 SKILL_DIR = Path(__file__).resolve().parent.parent
 OUR_HOOK = re.compile(r"[\\/]op\.py\b")
 
 INSTRUCTION = (
-    "Details (Architecture, Decisions, Open questions, Log) are below the DETAILS marker in that file; "
-    "read them when your task touches them.\n"
+    "Details are below the DETAILS marker in that file: features in depth, architecture, data model, "
+    "key flows, module map, setup, testing, release, known issues, glossary, decisions, open questions, log. "
+    "Read the sections your task touches before exploring the code.\n"
     "Keep the file current: after finishing a task or milestone, after the user confirms a decision, "
     "after a commit, and before ending a reply where work stops mid-task. Re-read the file right before "
     "editing; edit only your own Active work line (match an existing [slug] or add one); update Progress, "

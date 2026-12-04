@@ -59,6 +59,9 @@ class Cap(unittest.TestCase):
         self.assertTrue(cut)
         self.assertEqual(len(out), 2000)
 
+    def test_summary_cap_value(self):
+        self.assertEqual(op.SUMMARY_CAP, 6000)
+
     def test_cap_short_untouched(self):
         self.assertEqual(op.cap_summary("short\n", 2000), ("short\n", False))
 
@@ -119,7 +122,7 @@ class SessionStart(unittest.TestCase):
 
     def test_session_start_truncation_note(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self._project(tmp, SUMMARY + ("z" * 79 + "\n") * 50)
+            self._project(tmp, SUMMARY + ("z" * 79 + "\n") * 100)
             result = run_op(["session-start"], json.dumps({"cwd": tmp}))
             self.assertIn("summary truncated", json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"])
 

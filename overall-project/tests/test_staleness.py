@@ -118,7 +118,7 @@ class Staleness(unittest.TestCase):
 class Status(unittest.TestCase):
     def test_status_reports_over_cap(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cfg:
-            write_overview(tmp, "# T\n" + ("w" * 99 + "\n") * 25)
+            write_overview(tmp, "# T\n" + ("w" * 99 + "\n") * 65)
             env = {**os.environ, "CLAUDE_CONFIG_DIR": cfg}
             result = subprocess.run([sys.executable, OP, "status"], cwd=tmp, env=env, capture_output=True,
                                     text=True, encoding="utf-8", timeout=30)
