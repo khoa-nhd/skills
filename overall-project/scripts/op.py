@@ -86,11 +86,27 @@ def read_stdin(timeout: float = 2.0) -> str:
     """Hook input, without ever hanging when no one writes or closes stdin."""
     if sys.stdin is None or sys.stdin.isatty():
         return ""
-    box: list[str] = []
-    thread = threading.Thread(target=lambda: box.append(sys.stdin.read()), daemon=True)
+    chunks: list[bytes] = []
+
+    def reader() -> None:
+        # Raw bytes decoded as UTF-8: Claude Code sends UTF-8, while sys.stdin would use
+        # the locale code page (cp1252 on many Windows machines) and garble non-ASCII paths.
+        # os.read, not sys.stdin.buffer: a daemon thread inside the buffered reader at exit
+        # can abort the interpreter during shutdown.
+        try:
+            descriptor = sys.stdin.fileno()
+            while True:
+                block = os.read(descriptor, 65536)
+                if not block:
+                    break
+                chunks.append(block)
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    thread = threading.Thread(target=reader, daemon=True)
     thread.start()
     thread.join(timeout)
-    return box[0] if box else ""
+    return b"".join(chunks).decode("utf-8-sig", "replace")
 
 
 def hook_cwd() -> Path:
@@ -125,7 +141,11 @@ def staleness(root: Path, file: Path, now: float | None = None) -> Staleness:
     commits = None
     last = git_out(root, "log", "-1", "--format=%H", "--", file.name)
     if last:
-        count = git_out(root, "rev-list", "--count", f"{last}..HEAD")
+        if git_out(root, "status", "--porcelain", "--", file.name):
+            # Saved but not committed yet: only commits made after that save count.
+            count = git_out(root, "rev-list", "--count", f"--since=@{int(file.stat().st_mtime) + 1}", "HEAD")
+        else:
+            count = git_out(root, "rev-list", "--count", f"{last}..HEAD")
         if count and count.isdigit():
             commits = int(count)
     stale = commits is not None and (commits >= 10 or (days >= 7 and commits > 0))

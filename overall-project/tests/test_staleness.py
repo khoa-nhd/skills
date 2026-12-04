@@ -88,6 +88,20 @@ class Staleness(unittest.TestCase):
             self.assertEqual(s.days, 8)
             self.assertTrue(s.stale)
 
+    @unittest.skipUnless(HAS_GIT, "git not installed")
+    def test_uncommitted_save_not_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = committed_project(tmp, 0)
+            for index in range(10):
+                (Path(tmp) / f"f{index}.txt").write_text("x", encoding="utf-8")
+                git(tmp, "add", f"f{index}.txt")
+                git(tmp, "commit", "-q", "-m", f"code {index}")
+            os.utime(path, (path.stat().st_atime, path.stat().st_mtime + 5))
+            path.write_text(path.read_text(encoding="utf-8") + "- [b] new\n", encoding="utf-8")
+            s = op.staleness(Path(tmp), path)
+            self.assertEqual(s.commits, 0)
+            self.assertFalse(s.stale)
+
     def test_header_text(self):
         header = op.header_for(op.Staleness(8, 1, True))
         self.assertIn("8 days ago", header)

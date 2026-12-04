@@ -99,6 +99,18 @@ class SessionStart(unittest.TestCase):
             self.assertIn("PROJECT-OVERVIEW.md", context)
             self.assertNotIn("SECRET-DETAIL", context)
 
+    def test_session_start_non_ascii_cwd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "Dự án Đặng"
+            project.mkdir()
+            self._project(project)
+            payload = json.dumps({"cwd": str(project)}, ensure_ascii=False).encode("utf-8")
+            result = subprocess.run([sys.executable, OP, "session-start"], input=payload,
+                                    capture_output=True, timeout=30,
+                                    env={**__import__("os").environ, "PYTHONUTF8": "0"})
+            context = json.loads(result.stdout.decode("utf-8"))["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("[a] doing", context)
+
     def test_session_start_cwd_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
             self._project(tmp)
