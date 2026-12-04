@@ -39,6 +39,7 @@ class Install(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         link = self.cfg / "skills" / "overall-project"
         self.assertTrue((link / "scripts" / "op.py").exists())
+        self.assertTrue((link / "SKILL.md").exists())
         entries = settings(self.cfg)["hooks"]["SessionStart"]
         self.assertEqual(len(ours(entries)), 1)
         self.assertEqual(ours(entries)[0]["matcher"], "startup|clear|compact")
