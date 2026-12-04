@@ -13,14 +13,19 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import subprocess
 import sys
 import threading
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 FILENAME = "PROJECT-OVERVIEW.md"
 MARKER = "<!-- DETAILS"
 SUMMARY_CAP = 2000
 SKILL_DIR = Path(__file__).resolve().parent.parent
+OUR_HOOK = re.compile(r"[\\/]op\.py\b")
 
 INSTRUCTION = (
     "Details (Architecture, Decisions, Open questions, Log) are below the DETAILS marker in that file; "
@@ -98,8 +103,85 @@ def hook_cwd() -> Path:
     return Path(os.getcwd())
 
 
+@dataclass
+class Staleness:
+    days: int
+    commits: int | None  # None: no git, no commits, or the file is not committed
+    stale: bool
+
+
+def git_out(root: Path, *args: str) -> str | None:
+    try:
+        result = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def staleness(root: Path, file: Path, now: float | None = None) -> Staleness:
+    now = time.time() if now is None else now
+    days = max(0, int((now - file.stat().st_mtime) // 86400))
+    commits = None
+    last = git_out(root, "log", "-1", "--format=%H", "--", file.name)
+    if last:
+        count = git_out(root, "rev-list", "--count", f"{last}..HEAD")
+        if count and count.isdigit():
+            commits = int(count)
+    stale = commits is not None and (commits >= 10 or (days >= 7 and commits > 0))
+    return Staleness(days, commits, stale)
+
+
+def plural(count: int, word: str) -> str:
+    return f"{count} {word}" + ("" if count == 1 else "s")
+
+
+def header_for(s: Staleness) -> str:
+    header = f" — updated {plural(s.days, 'day')} ago"
+    if s.commits is not None:
+        header += f", {plural(s.commits, 'commit')} since"
+    if s.stale:
+        header += " — may be stale: verify against the code before relying on Active work and Progress"
+    return header
+
+
 def header_for_root(root: Path) -> str:
-    return ""
+    try:
+        return header_for(staleness(root, root / FILENAME))
+    except OSError:
+        return ""
+
+
+def hook_registered() -> bool:
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude"))
+    try:
+        data = json.loads((config / "settings.json").read_text(encoding="utf-8"))
+        entries = data["hooks"]["SessionStart"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    for entry in entries if isinstance(entries, list) else []:
+        for hook in (entry.get("hooks") or []) if isinstance(entry, dict) else []:
+            command = hook.get("command", "") if isinstance(hook, dict) else ""
+            if OUR_HOOK.search(command) and "session-start" in command:
+                return True
+    return False
+
+
+def cmd_status() -> int:
+    cwd = Path(os.getcwd())
+    root = find_root(cwd)
+    if root is None:
+        print(f"no {FILENAME} found from {cwd.as_posix()} — run /overall-project init to create one")
+    else:
+        path = root / FILENAME
+        summary, marker = split_summary(read_overview(path))
+        over = " OVER CAP" if len(summary) > SUMMARY_CAP else ""
+        print(f"file: {path.as_posix()}")
+        print(f"summary: {len(summary)}/{SUMMARY_CAP} chars{over}")
+        print(f"details marker: {'yes' if marker else 'no (whole file counts as summary)'}")
+        print("freshness:" + header_for_root(root).replace(" — ", " ", 1))
+    print(f"hook: {'on' if hook_registered() else 'off'}")
+    return 0
 
 
 def cmd_session_start(plain: bool) -> int:
@@ -127,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     command = args[0] if args else ""
     if command == "session-start":
         return cmd_session_start("--plain" in args[1:])
+    if command == "status":
+        return cmd_status()
     print(__doc__.strip())
     return 0 if command in ("", "help", "-h", "--help") else 2
 
