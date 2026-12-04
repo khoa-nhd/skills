@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""overall-project: give every new Claude Code session the project's overview.
+
+  session-start [--plain]   SessionStart hook: inject the summary part of
+                            PROJECT-OVERVIEW.md (JSON; --plain prints text)
+  status                    where the file is, summary size, staleness, hook state
+
+Silent, exit 0, in folders without PROJECT-OVERVIEW.md and on any error, so it
+never gets in the way of starting a session.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+FILENAME = "PROJECT-OVERVIEW.md"
+MARKER = "<!-- DETAILS"
+SUMMARY_CAP = 2000
+SKILL_DIR = Path(__file__).resolve().parent.parent
+
+INSTRUCTION = (
+    "Details (Architecture, Decisions, Open questions, Log) are below the DETAILS marker in that file; "
+    "read them when your task touches them.\n"
+    "Keep the file current: after finishing a task or milestone, after the user confirms a decision, "
+    "after a commit, and before ending a reply where work stops mid-task. Re-read the file right before "
+    "editing; edit only your own Active work line (match an existing [slug] or add one); update Progress, "
+    "Decisions, Log and the Last updated date with targeted edits; if an edit fails because the file "
+    "changed, re-read and retry. Never write secrets. Full procedure: {save_md}"
+)
+
+
+def find_root(start: Path, home: Path | None = None) -> Path | None:
+    """The nearest folder at or above `start` holding FILENAME, stopping below `home`."""
+    home = (home or Path.home()).resolve()
+    folder = start.resolve()
+    while folder != home:
+        if (folder / FILENAME).is_file():
+            return folder
+        if folder.parent == folder:
+            return None
+        folder = folder.parent
+    return None
+
+
+def read_overview(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig", errors="replace")
+
+
+def split_summary(text: str) -> tuple[str, bool]:
+    """Text above the first DETAILS marker line, and whether there was one."""
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if line.strip().startswith(MARKER):
+            return "".join(lines[:index]), True
+    return text, False
+
+
+def cap_summary(summary: str, cap: int = SUMMARY_CAP) -> tuple[str, bool]:
+    if len(summary) <= cap:
+        return summary, False
+    cut = summary.rfind("\n", 0, cap)
+    return (summary[:cut + 1] if cut >= 0 else summary[:cap]), True
+
+
+def build_context(root: Path, header: str = "") -> str:
+    path = root / FILENAME
+    summary, _marker = split_summary(read_overview(path))
+    summary, was_cut = cap_summary(summary)
+    parts = [f"Project overview: {path.as_posix()}{header}", "", summary.rstrip("\n")]
+    if was_cut:
+        parts.append(f"[summary truncated at {SUMMARY_CAP} chars — open the file for the rest]")
+    parts += ["", INSTRUCTION.format(save_md=(SKILL_DIR / "references" / "save.md").as_posix())]
+    return "\n".join(parts)
+
+
+def read_stdin(timeout: float = 2.0) -> str:
+    """Hook input, without ever hanging when no one writes or closes stdin."""
+    if sys.stdin is None or sys.stdin.isatty():
+        return ""
+    box: list[str] = []
+    thread = threading.Thread(target=lambda: box.append(sys.stdin.read()), daemon=True)
+    thread.start()
+    thread.join(timeout)
+    return box[0] if box else ""
+
+
+def hook_cwd() -> Path:
+    try:
+        data = json.loads(read_stdin() or "null")
+    except ValueError:
+        data = None
+    if isinstance(data, dict) and isinstance(data.get("cwd"), str) and data["cwd"]:
+        return Path(data["cwd"])
+    return Path(os.getcwd())
+
+
+def header_for_root(root: Path) -> str:
+    return ""
+
+
+def cmd_session_start(plain: bool) -> int:
+    try:
+        root = find_root(hook_cwd())
+        if root is None:
+            return 0
+        context = build_context(root, header_for_root(root))
+        if plain:
+            print(context)
+        else:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                                     "additionalContext": context}}, ensure_ascii=False))
+    except Exception:  # never break session start
+        return 0
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+    args = list(sys.argv[1:] if argv is None else argv)
+    command = args[0] if args else ""
+    if command == "session-start":
+        return cmd_session_start("--plain" in args[1:])
+    print(__doc__.strip())
+    return 0 if command in ("", "help", "-h", "--help") else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
