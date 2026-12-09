@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: react-feed-feels-slow
+expected_outcome: |
+  The feed opens on a skeleton shaped like the post cards (or on cached posts from the last visit) instead of a spinner, refreshes in the background, likes change instantly and roll back with a message on failure, the 2000-post list renders only what is on screen, post images reserve their space and load lazily, and the tabs respond on press without breaking keyboard use.
+context:
+  scaffold_script: place-files.sh

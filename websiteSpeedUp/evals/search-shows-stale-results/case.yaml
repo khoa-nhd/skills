@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: search-shows-stale-results
+expected_outcome: |
+  search.js waits for a pause in typing before searching, aborts the previous request when a new one starts, renders a response only if it still matches the current input, keeps the previous results visible while the next ones load instead of flashing a spinner, encodes the query, and never shows a cancelled request as an error.
+context:
+  scaffold_script: place-files.sh

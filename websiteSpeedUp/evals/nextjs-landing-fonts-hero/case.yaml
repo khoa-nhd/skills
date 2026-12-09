@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: nextjs-landing-fonts-hero
+expected_outcome: |
+  Fonts come from next/font (self-hosted, preloaded, with its size-matched fallback) and the Google Fonts link is gone; the hero is a next/image with sizes, AVIF/WebP output, high priority (not lazy) and a blur placeholder; the feature images reserve space and lazy-load; internal nav links use next/link so pages prefetch; the visual design is unchanged.
+context:
+  scaffold_script: place-files.sh
