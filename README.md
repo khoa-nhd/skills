@@ -15,7 +15,7 @@ My personal collection of skills for [Claude Code](https://claude.com/claude-cod
 
 ## Using a skill
 
-Claude Code loads skills from `~/.claude/skills/<name>/`. To use one from this repo, link or copy its folder there. Some skills ship their own installer; graph-memory does:
+Claude Code loads skills from `~/.claude/skills/<name>/`. To use one from this repo, link or copy its folder there, under the skill's name (the first column above): `masterUI/` goes in as `master-ui`, `websiteSpeedUp/` as `website-speed-up`. Some skills ship their own installer; graph-memory does:
 
 ```bash
 python graph-memory/scripts/install.py
