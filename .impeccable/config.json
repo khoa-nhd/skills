@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "websiteSpeedUp/evals/nextjs-landing-fonts-hero/files/app/globals.css"
+        ],
+        "createdAt": "2026-12-09T03:58:34.348Z",
+        "reason": "Claude: eval fixture deliberately reproduces a site loading Inter from Google Fonts; the test checks the skill moves it to next/font"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "websiteSpeedUp/evals/nextjs-landing-fonts-hero/files/app/layout.tsx"
+        ],
+        "createdAt": "2026-12-09T03:58:34.619Z",
+        "reason": "Claude: eval fixture deliberately reproduces a site loading Inter from Google Fonts; the test checks the skill moves it to next/font"
+      }
+    ]
+  }
+}
